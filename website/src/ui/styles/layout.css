@@ -1,0 +1,84 @@
+.page {
+  width: min(100% - 2 * var(--space-4), var(--content-max));
+  margin-inline: auto;
+  padding-block: var(--space-5) var(--space-7);
+}
+
+.footer {
+  padding: var(--space-4);
+  border-top: var(--line);
+  background: var(--paper);
+}
+.footer p {
+  width: min(100%, var(--content-max));
+  margin-inline: auto;
+  color: var(--grey-3);
+  font-size: var(--text-small);
+}
+
+.uji-grid,
+.metrik-grid,
+.metrik-aside,
+.metrik-results,
+.details-grid {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+  min-width: 0;
+}
+.details-grid__part {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
+}
+
+/* Ponsel: satu kolom, bilah menu dua baris dengan dua tautan selebar layar. */
+@media (max-width: 599px) {
+  .menubar__app {
+    width: 100%;
+    border-right: 0;
+    border-bottom: var(--line-thin);
+  }
+  .menubar__nav {
+    width: 100%;
+  }
+  .menubar__link {
+    flex: 1;
+    justify-content: center;
+    text-align: center;
+  }
+  .window__body {
+    padding: var(--space-3);
+  }
+  .dropzone:not(.dropzone--compact) {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .dropzone__preview {
+    width: 4.5rem;
+  }
+}
+
+/* Tablet: jendela tetap satu kolom, tetapi Daftar Uji dan Data Uji berdampingan. */
+@media (min-width: 600px) and (max-width: 899px) {
+  .metrik-aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Desktop: langkah 1 dan 2 berdampingan; laman Metrik 30% daftar, 70% tabel. */
+@media (min-width: 900px) {
+  :root {
+    --text-body: 1rem;
+  }
+  .uji-grid,
+  .details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .span-full {
+    grid-column: 1 / -1;
+  }
+  .metrik-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+  }
+}

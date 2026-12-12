@@ -1,0 +1,37 @@
+:root {
+  /* Hanya putih, abu-abu, dan hitam (spesifikasi 5.2). */
+  --paper: #ffffff;
+  --desk: #ededed;
+  --grey-1: #d6d6d6;
+  --grey-2: #a3a3a3; /* garis dan pola saja, tidak pernah untuk teks */
+  --grey-3: #555555;
+  --ink: #111111;
+
+  /* Font piksel hanya untuk judul laman; isi memakai mono agar hex dan angka sejajar. */
+  --font-pixel: 'VT323', 'Courier New', monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Courier New', monospace;
+
+  --text-title: clamp(2.5rem, 2rem + 2vw, 3rem);
+  --text-body: 0.9375rem;
+  --text-window: 0.9375rem;
+  --text-small: 0.8125rem;
+  --text-metric: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --line: 2px solid var(--ink);
+  --line-thin: 1px solid var(--ink);
+  /* Bayangan keras = benda yang "terangkat": jendela di atas meja, tombol yang bisa ditekan. */
+  --shadow-window: 4px 4px 0 var(--ink);
+  --shadow-button: 2px 2px 0 var(--ink);
+  --inset: inset 2px 2px 0 var(--grey-1);
+
+  --tap: 44px;
+  --content-max: 1200px;
+}

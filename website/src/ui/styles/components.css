@@ -1,0 +1,129 @@
+/* Bilah menu atas seperti menu aplikasi desktop. */
+.menubar {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: var(--line);
+  background: var(--paper);
+}
+.menubar__app {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-right: var(--line);
+  font-weight: 600;
+}
+.menubar__nav {
+  display: flex;
+}
+.menubar__link {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  font-weight: 600;
+  text-decoration: none;
+}
+.menubar__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.menubar__link[aria-current='page'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.menubar__link:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -6px;
+}
+
+.page-header {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+.page-header__title {
+  font-family: var(--font-pixel);
+  font-size: var(--text-title);
+  font-weight: 400;
+  line-height: 1;
+}
+.page-header__lead {
+  max-width: 66ch;
+  color: var(--grey-3);
+}
+
+/* Jendela: bingkai 2 px, sudut siku, bilah judul bergaris, judul di kotak putih. */
+.window {
+  min-width: 0;
+  border: var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-window);
+}
+.window__titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 5px var(--space-2);
+  border-bottom: var(--line);
+  background:
+    repeating-linear-gradient(to bottom, var(--ink) 0 1px, var(--paper) 1px 3px) content-box,
+    var(--paper);
+}
+.window__title {
+  padding: 0 var(--space-3);
+  background: var(--paper);
+  font-size: var(--text-window);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+.window__body {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  border: var(--line);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-button);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+.button--primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.button:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.button--secondary:hover:not(:disabled) {
+  background: var(--grey-1);
+}
+/* Saat ditekan tombol bergeser 2 px dan bayangannya hilang. */
+.button:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.button:disabled {
+  border-style: dashed;
+  border-color: var(--grey-3);
+  background: var(--grey-1);
+  color: var(--grey-3);
+  box-shadow: none;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

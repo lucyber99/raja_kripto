@@ -1,0 +1,209 @@
+.field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.field__label {
+  font-weight: 600;
+}
+.field__hint {
+  color: var(--grey-3);
+  font-size: var(--text-small);
+}
+.input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line);
+  border-radius: 0;
+  background: var(--paper);
+  box-shadow: var(--inset);
+}
+.input--area {
+  min-height: 7.5rem;
+  resize: vertical;
+}
+.input::placeholder {
+  color: var(--grey-3);
+  opacity: 1;
+}
+.input:disabled {
+  border-color: var(--grey-3);
+  background: var(--grey-1);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.password {
+  display: flex;
+  gap: var(--space-2);
+}
+.password .input {
+  flex: 1;
+  min-width: 0;
+}
+.password__toggle {
+  flex: none;
+  min-width: 8.75rem;
+}
+
+/* Area unggah: bingkai putus-putus dan dither menandai tempat menjatuhkan berkas. */
+.dropzone {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: 2px dashed var(--ink);
+  background-color: var(--paper);
+  background-image: repeating-conic-gradient(var(--grey-1) 0 25%, var(--paper) 0 50%);
+  background-size: 4px 4px;
+}
+.dropzone--compact {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dropzone:hover {
+  background-image: none;
+  background-color: var(--grey-1);
+}
+.dropzone:focus-within {
+  outline: 2px dashed var(--ink);
+  outline-offset: 3px;
+}
+.dropzone__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.dropzone__preview {
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: var(--line);
+  background: var(--paper);
+}
+.dropzone__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.dropzone__empty {
+  padding: var(--space-1);
+  color: var(--grey-3);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  text-align: center;
+}
+.dropzone__text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-thin);
+  background: var(--paper);
+}
+.dropzone__cta {
+  font-weight: 600;
+}
+.dropzone__hint {
+  color: var(--grey-3);
+  font-size: var(--text-small);
+}
+.dropzone__meta {
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.dropzone__meta:empty {
+  display: none;
+}
+fieldset:disabled .dropzone {
+  border-color: var(--grey-3);
+  background-image: none;
+  background-color: var(--grey-1);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-2);
+}
+.choice > legend {
+  margin-bottom: var(--space-2);
+}
+.choice__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line);
+  background: var(--paper);
+}
+.choice__option:hover {
+  background: var(--grey-1);
+}
+.choice__option input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+fieldset:disabled .choice__option {
+  border-color: var(--grey-3);
+  background: var(--grey-1);
+  color: var(--grey-3);
+}
+
+/* Bar bersegmen untuk kapasitas dan progres uji. */
+.meter {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 2px;
+  height: 1.5rem;
+  padding: 3px;
+  border: var(--line);
+  background: var(--paper);
+}
+.meter__segment {
+  border: 1px solid var(--grey-2);
+  background: var(--paper);
+}
+.meter__segment.is-filled {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.meter--animated .meter__segment {
+  transition:
+    background-color 160ms linear,
+    border-color 160ms linear;
+}
+
+.status {
+  overflow-wrap: anywhere;
+}
+.status:empty {
+  display: none;
+}
+.status[data-kind='fail'] {
+  font-weight: 600;
+}
+.notice {
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-thin);
+  background: var(--desk);
+  font-size: var(--text-small);
+}
+.state-message {
+  padding: var(--space-5) var(--space-4);
+  border: 1px dashed var(--grey-3);
+  color: var(--grey-3);
+  text-align: center;
+}
