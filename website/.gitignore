@@ -1,2 +1,9 @@
 node_modules
 dist
+
+# Artefak harness cross-check (regenerable)
+xcheck/.venv
+xcheck/*.bin
+xcheck/*.png
+xcheck/web_result.json
+xcheck/py_result.json

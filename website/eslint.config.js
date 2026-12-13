@@ -66,6 +66,9 @@ export default defineConfig([
       'no-restricted-imports': layerRule(['ui'], 'state tidak boleh bergantung pada ui.'),
     },
   },
-  { files: ['tests/**/*.ts', '*.config.*'], languageOptions: { globals: globals.node } },
+  {
+    files: ['tests/**/*.ts', 'xcheck/**/*.ts', '*.config.*'],
+    languageOptions: { globals: globals.node },
+  },
   prettier,
 ]);

@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StegoCrypt · AES-CFB + LSB Steganografi</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--text:#1b1f24;--muted:#5d6672;--line:#dde1e7;--accent:#2457d6;--accent-text:#fff;--ok:#18794e;--err:#b42318;--warn:#8a5a00;--code:#eef1f5;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12151a;--card:#1a1e25;--text:#e7eaee;--muted:#98a2b0;--line:#2b313b;--accent:#6b93ff;--accent-text:#0b1020;--ok:#4cc38a;--err:#ff7b72;--warn:#e3b341;--code:#222833}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:20px 14px 48px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:1.6rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 18px;font-size:.95rem}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:10px 12px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card[hidden]{display:none}
+label{display:block;font-weight:600;margin:14px 0 6px}
+label:first-child{margin-top:0}
+input[type=file],input[type=password],input[type=text],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+textarea{min-height:110px;resize:vertical}
+.hint{color:var(--muted);font-size:.85rem;margin:6px 0 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chk{display:flex;gap:6px;align-items:center;font-weight:400;margin:8px 0 0;font-size:.9rem;color:var(--muted)}
+button.go{margin-top:16px;padding:11px 18px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-text);font:inherit;font-weight:700;cursor:pointer}
+button.go:disabled{opacity:.55;cursor:wait}
+a.dl{display:inline-block;margin-top:12px;padding:10px 16px;border-radius:10px;border:1px solid var(--accent);color:var(--accent);font-weight:700;text-decoration:none}
+.status{margin-top:14px;padding:10px 12px;border-radius:10px;font-size:.92rem;border:1px solid var(--line)}
+.status[hidden]{display:none}
+.status.ok{color:var(--ok);border-color:var(--ok)}
+.status.err{color:var(--err);border-color:var(--err)}
+.status.warn{color:var(--warn);border-color:var(--warn)}
+.result{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.result[hidden]{display:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--code);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:1.05rem}
+.stat span{color:var(--muted);font-size:.8rem}
+img.prev{max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line);display:block;image-rendering:auto}
+pre{margin:6px 0 0;padding:10px 12px;background:var(--code);border-radius:10px;white-space:pre-wrap;word-break:break-all;font:.82rem/1.5 ui-monospace,Menlo,Consolas,monospace}
+pre.msgout{white-space:pre-wrap;word-break:break-word;font:1rem/1.55 inherit;font-family:inherit}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600}
+.flow{margin-top:22px;color:var(--muted);font-size:.85rem}
+.flow code{background:var(--code);padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>StegoCrypt</h1>
+  <p class="sub">Sembunyikan pesan terenkripsi di dalam gambar. Kunci AES-256 = SHA-256 dari password, enkripsi AES-CFB, penyisipan LSB, keluaran PNG.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-embed" aria-selected="true" aria-controls="panel-embed">Sisipkan pesan</button>
+    <button class="tab" role="tab" id="tab-extract" aria-selected="false" aria-controls="panel-extract">Ekstrak pesan</button>
+  </div>
+
+  <!-- ===== SISIP ===== -->
+  <section class="card" id="panel-embed" role="tabpanel" aria-labelledby="tab-embed">
+    <label for="cover">1. Gambar cover (PNG, JPG, atau BMP)</label>
+    <input type="file" id="cover" accept="image/*">
+    <p class="hint" id="coverInfo">Belum ada gambar dipilih.</p>
+
+    <label for="msg">2. Pesan rahasia</label>
+    <textarea id="msg" placeholder="Ketik pesan di sini…"></textarea>
+    <p class="hint" id="msgCount">0 byte</p>
+
+    <label for="pwE">3. Password</label>
+    <input type="password" id="pwE" autocomplete="off">
+    <label class="chk"><input type="checkbox" id="showE"> Tampilkan password</label>
+
+    <button class="go" id="btnEmbed">Enkripsi dan sisipkan</button>
+    <div class="status" id="stE" role="alert" hidden></div>
+
+    <div class="result" id="resE" hidden>
+      <div class="stats">
+        <div class="stat"><b id="sPayload">-</b><span>Ukuran payload</span></div>
+        <div class="stat"><b id="sCap">-</b><span>Kapasitas gambar</span></div>
+        <div class="stat"><b id="sMse">-</b><span>MSE</span></div>
+        <div class="stat"><b id="sPsnr">-</b><span>PSNR</span></div>
+      </div>
+      <img class="prev" id="stegoPrev" alt="Pratinjau stego-image">
+      <a class="dl" id="dl" download="stego.png">Unduh stego-image (PNG)</a>
+      <details>
+        <summary>Detail proses kriptografi</summary>
+        <p class="hint">Kunci AES-256 (SHA-256 dari password), heksadesimal:</p><pre id="dKey"></pre>
+        <p class="hint">IV acak (16 byte):</p><pre id="dIv"></pre>
+        <p class="hint">Cipherteks AES-CFB:</p><pre id="dCt"></pre>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== EKSTRAK ===== -->
+  <section class="card" id="panel-extract" role="tabpanel" aria-labelledby="tab-extract" hidden>
+    <label for="stego">1. Stego-image (PNG)</label>
+    <input type="file" id="stego" accept="image/png">
+    <p class="hint">Gunakan file PNG asli hasil penyisipan. JPG atau gambar yang diubah ukurannya akan merusak pesan.</p>
+
+    <label for="pwX">2. Password</label>
+    <input type="password" id="pwX" autocomplete="off">
+    <label class="chk"><input type="checkbox" id="showX"> Tampilkan password</label>
+
+    <button class="go" id="btnExtract">Ekstrak dan dekripsi</button>
+    <div class="status" id="stX" role="alert" hidden></div>
+
+    <div class="result" id="resX" hidden>
+      <b>Pesan asli:</b>
+      <pre class="msgout" id="outMsg"></pre>
+      <details>
+        <summary>Detail proses kriptografi</summary>
+        <p class="hint">Panjang cipherteks di header:</p><pre id="xLen"></pre>
+        <p class="hint">IV dari header:</p><pre id="xIv"></pre>
+        <p class="hint">Kunci AES-256 (SHA-256 dari password):</p><pre id="xKey"></pre>
+        <p class="hint">Cipherteks yang diambil dari LSB:</p><pre id="xCt"></pre>
+      </details>
+    </div>
+  </section>
+
+  <p class="flow">
+    Alur sisip: <code>password → SHA-256 → kunci AES</code> → <code>AES-CFB + IV acak</code> → <code>[panjang | IV | cipherteks]</code> → <code>LSB piksel</code> → <code>PNG</code>.
+    Alur ekstrak adalah kebalikannya. Seluruh proses berjalan di browser Anda; password, pesan, dan gambar tidak dikirim ke server mana pun.
+  </p>
+</div>
+
+<script>(()=>{var te=(g=>typeof require<"u"?require:typeof Proxy<"u"?new Proxy(g,{get:(a,A)=>(typeof require<"u"?require:a)[A]}):g)(function(g){if(typeof require<"u")return require.apply(this,arguments);throw Error('Dynamic require of "'+g+'" is not supported')});var N=(g,a)=>()=>{try{return a||g((a={exports:{}}).exports,a),a.exports}catch(A){throw a=0,A}};var ne=N(()=>{});var I=N((O,ie)=>{(function(g,a){typeof O=="object"?ie.exports=O=a():typeof define=="function"&&define.amd?define([],a):g.CryptoJS=a()})(O,function(){var g=g||(function(a,A){var z;if(typeof window<"u"&&window.crypto&&(z=window.crypto),typeof self<"u"&&self.crypto&&(z=self.crypto),typeof globalThis<"u"&&globalThis.crypto&&(z=globalThis.crypto),!z&&typeof window<"u"&&window.msCrypto&&(z=window.msCrypto),!z&&typeof global<"u"&&global.crypto&&(z=global.crypto),!z&&typeof te=="function")try{z=ne()}catch{}var P=function(){if(z){if(typeof z.getRandomValues=="function")try{return z.getRandomValues(new Uint32Array(1))[0]}catch{}if(typeof z.randomBytes=="function")try{return z.randomBytes(4).readInt32LE()}catch{}}throw new Error("Native crypto module could not be used to get secure random number.")},w=Object.create||(function(){function e(){}return function(r){var d;return e.prototype=r,d=new e,e.prototype=null,d}})(),q={},t=q.lib={},m=t.Base=(function(){return{extend:function(e){var r=w(this);return e&&r.mixIn(e),(!r.hasOwnProperty("init")||this.init===r.init)&&(r.init=function(){r.$super.init.apply(this,arguments)}),r.init.prototype=r,r.$super=this,r},create:function(){var e=this.extend();return e.init.apply(e,arguments),e},init:function(){},mixIn:function(e){for(var r in e)e.hasOwnProperty(r)&&(this[r]=e[r]);e.hasOwnProperty("toString")&&(this.toString=e.toString)},clone:function(){return this.init.prototype.extend(this)}}})(),_=t.WordArray=m.extend({init:function(e,r){e=this.words=e||[],r!=A?this.sigBytes=r:this.sigBytes=e.length*4},toString:function(e){return(e||x).stringify(this)},concat:function(e){var r=this.words,d=e.words,l=this.sigBytes,S=e.sigBytes;if(this.clamp(),l%4)for(var k=0;k<S;k++){var W=d[k>>>2]>>>24-k%4*8&255;r[l+k>>>2]|=W<<24-(l+k)%4*8}else for(var C=0;C<S;C+=4)r[l+C>>>2]=d[C>>>2];return this.sigBytes+=S,this},clamp:function(){var e=this.words,r=this.sigBytes;e[r>>>2]&=4294967295<<32-r%4*8,e.length=a.ceil(r/4)},clone:function(){var e=m.clone.call(this);return e.words=this.words.slice(0),e},random:function(e){for(var r=[],d=0;d<e;d+=4)r.push(P());return new _.init(r,e)}}),y=q.enc={},x=y.Hex={stringify:function(e){for(var r=e.words,d=e.sigBytes,l=[],S=0;S<d;S++){var k=r[S>>>2]>>>24-S%4*8&255;l.push((k>>>4).toString(16)),l.push((k&15).toString(16))}return l.join("")},parse:function(e){for(var r=e.length,d=[],l=0;l<r;l+=2)d[l>>>3]|=parseInt(e.substr(l,2),16)<<24-l%8*4;return new _.init(d,r/2)}},h=y.Latin1={stringify:function(e){for(var r=e.words,d=e.sigBytes,l=[],S=0;S<d;S++){var k=r[S>>>2]>>>24-S%4*8&255;l.push(String.fromCharCode(k))}return l.join("")},parse:function(e){for(var r=e.length,d=[],l=0;l<r;l++)d[l>>>2]|=(e.charCodeAt(l)&255)<<24-l%4*8;return new _.init(d,r)}},n=y.Utf8={stringify:function(e){try{return decodeURIComponent(escape(h.stringify(e)))}catch{throw new Error("Malformed UTF-8 data")}},parse:function(e){return h.parse(unescape(encodeURIComponent(e)))}},s=t.BufferedBlockAlgorithm=m.extend({reset:function(){this._data=new _.init,this._nDataBytes=0},_append:function(e){typeof e=="string"&&(e=n.parse(e)),this._data.concat(e),this._nDataBytes+=e.sigBytes},_process:function(e){var r,d=this._data,l=d.words,S=d.sigBytes,k=this.blockSize,W=k*4,C=S/W;e?C=a.ceil(C):C=a.max((C|0)-this._minBufferSize,0);var E=C*k,K=a.min(E*4,S);if(E){for(var i=0;i<E;i+=k)this._doProcessBlock(l,i);r=l.splice(0,E),d.sigBytes-=K}return new _.init(r,K)},clone:function(){var e=m.clone.call(this);return e._data=this._data.clone(),e},_minBufferSize:0}),H=t.Hasher=s.extend({cfg:m.extend(),init:function(e){this.cfg=this.cfg.extend(e),this.reset()},reset:function(){s.reset.call(this),this._doReset()},update:function(e){return this._append(e),this._process(),this},finalize:function(e){e&&this._append(e);var r=this._doFinalize();return r},blockSize:512/32,_createHelper:function(e){return function(r,d){return new e.init(d).finalize(r)}},_createHmacHelper:function(e){return function(r,d){return new b.HMAC.init(e,d).finalize(r)}}}),b=q.algo={};return q})(Math);return g})});var ee=N((V,ae)=>{(function(g,a){typeof V=="object"?ae.exports=V=a(I()):typeof define=="function"&&define.amd?define(["./core"],a):a(g.CryptoJS)})(V,function(g){return(function(){var a=g,A=a.lib,z=A.WordArray,P=a.enc,w=P.Base64={stringify:function(t){var m=t.words,_=t.sigBytes,y=this._map;t.clamp();for(var x=[],h=0;h<_;h+=3)for(var n=m[h>>>2]>>>24-h%4*8&255,s=m[h+1>>>2]>>>24-(h+1)%4*8&255,H=m[h+2>>>2]>>>24-(h+2)%4*8&255,b=n<<16|s<<8|H,e=0;e<4&&h+e*.75<_;e++)x.push(y.charAt(b>>>6*(3-e)&63));var r=y.charAt(64);if(r)for(;x.length%4;)x.push(r);return x.join("")},parse:function(t){var m=t.length,_=this._map,y=this._reverseMap;if(!y){y=this._reverseMap=[];for(var x=0;x<_.length;x++)y[_.charCodeAt(x)]=x}var h=_.charAt(64);if(h){var n=t.indexOf(h);n!==-1&&(m=n)}return q(t,m,y)},_map:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="};function q(t,m,_){for(var y=[],x=0,h=0;h<m;h++)if(h%4){var n=_[t.charCodeAt(h-1)]<<h%4*2,s=_[t.charCodeAt(h)]>>>6-h%4*2,H=n|s;y[x>>>2]|=H<<24-x%4*8,x++}return z.create(y,x)}})(),g.enc.Base64})});var re=N((j,oe)=>{(function(g,a){typeof j=="object"?oe.exports=j=a(I()):typeof define=="function"&&define.amd?define(["./core"],a):a(g.CryptoJS)})(j,function(g){return(function(a){var A=g,z=A.lib,P=z.WordArray,w=z.Hasher,q=A.algo,t=[];(function(){for(var n=0;n<64;n++)t[n]=a.abs(a.sin(n+1))*4294967296|0})();var m=q.MD5=w.extend({_doReset:function(){this._hash=new P.init([1732584193,4023233417,2562383102,271733878])},_doProcessBlock:function(n,s){for(var H=0;H<16;H++){var b=s+H,e=n[b];n[b]=(e<<8|e>>>24)&16711935|(e<<24|e>>>8)&4278255360}var r=this._hash.words,d=n[s+0],l=n[s+1],S=n[s+2],k=n[s+3],W=n[s+4],C=n[s+5],E=n[s+6],K=n[s+7],i=n[s+8],p=n[s+9],B=n[s+10],f=n[s+11],D=n[s+12],F=n[s+13],L=n[s+14],R=n[s+15],o=r[0],c=r[1],v=r[2],u=r[3];o=_(o,c,v,u,d,7,t[0]),u=_(u,o,c,v,l,12,t[1]),v=_(v,u,o,c,S,17,t[2]),c=_(c,v,u,o,k,22,t[3]),o=_(o,c,v,u,W,7,t[4]),u=_(u,o,c,v,C,12,t[5]),v=_(v,u,o,c,E,17,t[6]),c=_(c,v,u,o,K,22,t[7]),o=_(o,c,v,u,i,7,t[8]),u=_(u,o,c,v,p,12,t[9]),v=_(v,u,o,c,B,17,t[10]),c=_(c,v,u,o,f,22,t[11]),o=_(o,c,v,u,D,7,t[12]),u=_(u,o,c,v,F,12,t[13]),v=_(v,u,o,c,L,17,t[14]),c=_(c,v,u,o,R,22,t[15]),o=y(o,c,v,u,l,5,t[16]),u=y(u,o,c,v,E,9,t[17]),v=y(v,u,o,c,f,14,t[18]),c=y(c,v,u,o,d,20,t[19]),o=y(o,c,v,u,C,5,t[20]),u=y(u,o,c,v,B,9,t[21]),v=y(v,u,o,c,R,14,t[22]),c=y(c,v,u,o,W,20,t[23]),o=y(o,c,v,u,p,5,t[24]),u=y(u,o,c,v,L,9,t[25]),v=y(v,u,o,c,k,14,t[26]),c=y(c,v,u,o,i,20,t[27]),o=y(o,c,v,u,F,5,t[28]),u=y(u,o,c,v,S,9,t[29]),v=y(v,u,o,c,K,14,t[30]),c=y(c,v,u,o,D,20,t[31]),o=x(o,c,v,u,C,4,t[32]),u=x(u,o,c,v,i,11,t[33]),v=x(v,u,o,c,f,16,t[34]),c=x(c,v,u,o,L,23,t[35]),o=x(o,c,v,u,l,4,t[36]),u=x(u,o,c,v,W,11,t[37]),v=x(v,u,o,c,K,16,t[38]),c=x(c,v,u,o,B,23,t[39]),o=x(o,c,v,u,F,4,t[40]),u=x(u,o,c,v,d,11,t[41]),v=x(v,u,o,c,k,16,t[42]),c=x(c,v,u,o,E,23,t[43]),o=x(o,c,v,u,p,4,t[44]),u=x(u,o,c,v,D,11,t[45]),v=x(v,u,o,c,R,16,t[46]),c=x(c,v,u,o,S,23,t[47]),o=h(o,c,v,u,d,6,t[48]),u=h(u,o,c,v,K,10,t[49]),v=h(v,u,o,c,L,15,t[50]),c=h(c,v,u,o,C,21,t[51]),o=h(o,c,v,u,D,6,t[52]),u=h(u,o,c,v,k,10,t[53]),v=h(v,u,o,c,B,15,t[54]),c=h(c,v,u,o,l,21,t[55]),o=h(o,c,v,u,i,6,t[56]),u=h(u,o,c,v,R,10,t[57]),v=h(v,u,o,c,E,15,t[58]),c=h(c,v,u,o,F,21,t[59]),o=h(o,c,v,u,W,6,t[60]),u=h(u,o,c,v,f,10,t[61]),v=h(v,u,o,c,S,15,t[62]),c=h(c,v,u,o,p,21,t[63]),r[0]=r[0]+o|0,r[1]=r[1]+c|0,r[2]=r[2]+v|0,r[3]=r[3]+u|0},_doFinalize:function(){var n=this._data,s=n.words,H=this._nDataBytes*8,b=n.sigBytes*8;s[b>>>5]|=128<<24-b%32;var e=a.floor(H/4294967296),r=H;s[(b+64>>>9<<4)+15]=(e<<8|e>>>24)&16711935|(e<<24|e>>>8)&4278255360,s[(b+64>>>9<<4)+14]=(r<<8|r>>>24)&16711935|(r<<24|r>>>8)&4278255360,n.sigBytes=(s.length+1)*4,this._process();for(var d=this._hash,l=d.words,S=0;S<4;S++){var k=l[S];l[S]=(k<<8|k>>>24)&16711935|(k<<24|k>>>8)&4278255360}return d},clone:function(){var n=w.clone.call(this);return n._hash=this._hash.clone(),n}});function _(n,s,H,b,e,r,d){var l=n+(s&H|~s&b)+e+d;return(l<<r|l>>>32-r)+s}function y(n,s,H,b,e,r,d){var l=n+(s&b|H&~b)+e+d;return(l<<r|l>>>32-r)+s}function x(n,s,H,b,e,r,d){var l=n+(s^H^b)+e+d;return(l<<r|l>>>32-r)+s}function h(n,s,H,b,e,r,d){var l=n+(H^(s|~b))+e+d;return(l<<r|l>>>32-r)+s}A.MD5=w._createHelper(m),A.HmacMD5=w._createHmacHelper(m)})(Math),g.MD5})});var fe=N((J,se)=>{(function(g,a){typeof J=="object"?se.exports=J=a(I()):typeof define=="function"&&define.amd?define(["./core"],a):a(g.CryptoJS)})(J,function(g){return(function(){var a=g,A=a.lib,z=A.WordArray,P=A.Hasher,w=a.algo,q=[],t=w.SHA1=P.extend({_doReset:function(){this._hash=new z.init([1732584193,4023233417,2562383102,271733878,3285377520])},_doProcessBlock:function(m,_){for(var y=this._hash.words,x=y[0],h=y[1],n=y[2],s=y[3],H=y[4],b=0;b<80;b++){if(b<16)q[b]=m[_+b]|0;else{var e=q[b-3]^q[b-8]^q[b-14]^q[b-16];q[b]=e<<1|e>>>31}var r=(x<<5|x>>>27)+H+q[b];b<20?r+=(h&n|~h&s)+1518500249:b<40?r+=(h^n^s)+1859775393:b<60?r+=(h&n|h&s|n&s)-1894007588:r+=(h^n^s)-899497514,H=s,s=n,n=h<<30|h>>>2,h=x,x=r}y[0]=y[0]+x|0,y[1]=y[1]+h|0,y[2]=y[2]+n|0,y[3]=y[3]+s|0,y[4]=y[4]+H|0},_doFinalize:function(){var m=this._data,_=m.words,y=this._nDataBytes*8,x=m.sigBytes*8;return _[x>>>5]|=128<<24-x%32,_[(x+64>>>9<<4)+14]=Math.floor(y/4294967296),_[(x+64>>>9<<4)+15]=y,m.sigBytes=_.length*4,this._process(),this._hash},clone:function(){var m=P.clone.call(this);return m._hash=this._hash.clone(),m}});a.SHA1=P._createHelper(t),a.HmacSHA1=P._createHmacHelper(t)})(),g.SHA1})});var ve=N((M,ce)=>{(function(g,a){typeof M=="object"?ce.exports=M=a(I()):typeof define=="function"&&define.amd?define(["./core"],a):a(g.CryptoJS)})(M,function(g){(function(){var a=g,A=a.lib,z=A.Base,P=a.enc,w=P.Utf8,q=a.algo,t=q.HMAC=z.extend({init:function(m,_){m=this._hasher=new m.init,typeof _=="string"&&(_=w.parse(_));var y=m.blockSize,x=y*4;_.sigBytes>x&&(_=m.finalize(_)),_.clamp();for(var h=this._oKey=_.clone(),n=this._iKey=_.clone(),s=h.words,H=n.words,b=0;b<y;b++)s[b]^=1549556828,H[b]^=909522486;h.sigBytes=n.sigBytes=x,this.reset()},reset:function(){var m=this._hasher;m.reset(),m.update(this._iKey)},update:function(m){return this._hasher.update(m),this},finalize:function(m){var _=this._hasher,y=_.finalize(m);_.reset();var x=_.finalize(this._oKey.clone().concat(y));return x}})})()})});var G=N((U,ue)=>{(function(g,a,A){typeof U=="object"?ue.exports=U=a(I(),fe(),ve()):typeof define=="function"&&define.amd?define(["./core","./sha1","./hmac"],a):a(g.CryptoJS)})(U,function(g){return(function(){var a=g,A=a.lib,z=A.Base,P=A.WordArray,w=a.algo,q=w.MD5,t=w.EvpKDF=z.extend({cfg:z.extend({keySize:128/32,hasher:q,iterations:1}),init:function(m){this.cfg=this.cfg.extend(m)},compute:function(m,_){for(var y,x=this.cfg,h=x.hasher.create(),n=P.create(),s=n.words,H=x.keySize,b=x.iterations;s.length<H;){y&&h.update(y),y=h.update(m).finalize(_),h.reset();for(var e=1;e<b;e++)y=h.finalize(y),h.reset();n.concat(y)}return n.sigBytes=H*4,n}});a.EvpKDF=function(m,_,y){return t.create(y).compute(m,_)}})(),g.EvpKDF})});var T=N(($,he)=>{(function(g,a,A){typeof $=="object"?he.exports=$=a(I(),G()):typeof define=="function"&&define.amd?define(["./core","./evpkdf"],a):a(g.CryptoJS)})($,function(g){g.lib.Cipher||(function(a){var A=g,z=A.lib,P=z.Base,w=z.WordArray,q=z.BufferedBlockAlgorithm,t=A.enc,m=t.Utf8,_=t.Base64,y=A.algo,x=y.EvpKDF,h=z.Cipher=q.extend({cfg:P.extend(),createEncryptor:function(i,p){return this.create(this._ENC_XFORM_MODE,i,p)},createDecryptor:function(i,p){return this.create(this._DEC_XFORM_MODE,i,p)},init:function(i,p,B){this.cfg=this.cfg.extend(B),this._xformMode=i,this._key=p,this.reset()},reset:function(){q.reset.call(this),this._doReset()},process:function(i){return this._append(i),this._process()},finalize:function(i){i&&this._append(i);var p=this._doFinalize();return p},keySize:128/32,ivSize:128/32,_ENC_XFORM_MODE:1,_DEC_XFORM_MODE:2,_createHelper:(function(){function i(p){return typeof p=="string"?K:W}return function(p){return{encrypt:function(B,f,D){return i(f).encrypt(p,B,f,D)},decrypt:function(B,f,D){return i(f).decrypt(p,B,f,D)}}}})()}),n=z.StreamCipher=h.extend({_doFinalize:function(){var i=this._process(!0);return i},blockSize:1}),s=A.mode={},H=z.BlockCipherMode=P.extend({createEncryptor:function(i,p){return this.Encryptor.create(i,p)},createDecryptor:function(i,p){return this.Decryptor.create(i,p)},init:function(i,p){this._cipher=i,this._iv=p}}),b=s.CBC=(function(){var i=H.extend();i.Encryptor=i.extend({processBlock:function(B,f){var D=this._cipher,F=D.blockSize;p.call(this,B,f,F),D.encryptBlock(B,f),this._prevBlock=B.slice(f,f+F)}}),i.Decryptor=i.extend({processBlock:function(B,f){var D=this._cipher,F=D.blockSize,L=B.slice(f,f+F);D.decryptBlock(B,f),p.call(this,B,f,F),this._prevBlock=L}});function p(B,f,D){var F,L=this._iv;L?(F=L,this._iv=a):F=this._prevBlock;for(var R=0;R<D;R++)B[f+R]^=F[R]}return i})(),e=A.pad={},r=e.Pkcs7={pad:function(i,p){for(var B=p*4,f=B-i.sigBytes%B,D=f<<24|f<<16|f<<8|f,F=[],L=0;L<f;L+=4)F.push(D);var R=w.create(F,f);i.concat(R)},unpad:function(i){var p=i.words[i.sigBytes-1>>>2]&255;i.sigBytes-=p}},d=z.BlockCipher=h.extend({cfg:h.cfg.extend({mode:b,padding:r}),reset:function(){var i;h.reset.call(this);var p=this.cfg,B=p.iv,f=p.mode;this._xformMode==this._ENC_XFORM_MODE?i=f.createEncryptor:(i=f.createDecryptor,this._minBufferSize=1),this._mode&&this._mode.__creator==i?this._mode.init(this,B&&B.words):(this._mode=i.call(f,this,B&&B.words),this._mode.__creator=i)},_doProcessBlock:function(i,p){this._mode.processBlock(i,p)},_doFinalize:function(){var i,p=this.cfg.padding;return this._xformMode==this._ENC_XFORM_MODE?(p.pad(this._data,this.blockSize),i=this._process(!0)):(i=this._process(!0),p.unpad(i)),i},blockSize:128/32}),l=z.CipherParams=P.extend({init:function(i){this.mixIn(i)},toString:function(i){return(i||this.formatter).stringify(this)}}),S=A.format={},k=S.OpenSSL={stringify:function(i){var p,B=i.ciphertext,f=i.salt;return f?p=w.create([1398893684,1701076831]).concat(f).concat(B):p=B,p.toString(_)},parse:function(i){var p,B=_.parse(i),f=B.words;return f[0]==1398893684&&f[1]==1701076831&&(p=w.create(f.slice(2,4)),f.splice(0,4),B.sigBytes-=16),l.create({ciphertext:B,salt:p})}},W=z.SerializableCipher=P.extend({cfg:P.extend({format:k}),encrypt:function(i,p,B,f){f=this.cfg.extend(f);var D=i.createEncryptor(B,f),F=D.finalize(p),L=D.cfg;return l.create({ciphertext:F,key:B,iv:L.iv,algorithm:i,mode:L.mode,padding:L.padding,blockSize:i.blockSize,formatter:f.format})},decrypt:function(i,p,B,f){f=this.cfg.extend(f),p=this._parse(p,f.format);var D=i.createDecryptor(B,f).finalize(p.ciphertext);return D},_parse:function(i,p){return typeof i=="string"?p.parse(i,this):i}}),C=A.kdf={},E=C.OpenSSL={execute:function(i,p,B,f,D){if(f||(f=w.random(64/8)),D)var F=x.create({keySize:p+B,hasher:D}).compute(i,f);else var F=x.create({keySize:p+B}).compute(i,f);var L=w.create(F.words.slice(p),B*4);return F.sigBytes=p*4,l.create({key:F,iv:L,salt:f})}},K=z.PasswordBasedCipher=W.extend({cfg:W.cfg.extend({kdf:E}),encrypt:function(i,p,B,f){f=this.cfg.extend(f);var D=f.kdf.execute(B,i.keySize,i.ivSize,f.salt,f.hasher);f.iv=D.iv;var F=W.encrypt.call(this,i,p,D.key,f);return F.mixIn(D),F},decrypt:function(i,p,B,f){f=this.cfg.extend(f),p=this._parse(p,f.format);var D=f.kdf.execute(B,i.keySize,i.ivSize,p.salt,f.hasher);f.iv=D.iv;var F=W.decrypt.call(this,i,p,D.key,f);return F}})})()})});var le=N((Q,de)=>{(function(g,a,A){typeof Q=="object"?de.exports=Q=a(I(),ee(),re(),G(),T()):typeof define=="function"&&define.amd?define(["./core","./enc-base64","./md5","./evpkdf","./cipher-core"],a):a(g.CryptoJS)})(Q,function(g){return(function(){var a=g,A=a.lib,z=A.BlockCipher,P=a.algo,w=[],q=[],t=[],m=[],_=[],y=[],x=[],h=[],n=[],s=[];(function(){for(var e=[],r=0;r<256;r++)r<128?e[r]=r<<1:e[r]=r<<1^283;for(var d=0,l=0,r=0;r<256;r++){var S=l^l<<1^l<<2^l<<3^l<<4;S=S>>>8^S&255^99,w[d]=S,q[S]=d;var k=e[d],W=e[k],C=e[W],E=e[S]*257^S*16843008;t[d]=E<<24|E>>>8,m[d]=E<<16|E>>>16,_[d]=E<<8|E>>>24,y[d]=E;var E=C*16843009^W*65537^k*257^d*16843008;x[S]=E<<24|E>>>8,h[S]=E<<16|E>>>16,n[S]=E<<8|E>>>24,s[S]=E,d?(d=k^e[e[e[C^k]]],l^=e[e[l]]):d=l=1}})();var H=[0,1,2,4,8,16,32,64,128,27,54],b=P.AES=z.extend({_doReset:function(){var e;if(!(this._nRounds&&this._keyPriorReset===this._key)){for(var r=this._keyPriorReset=this._key,d=r.words,l=r.sigBytes/4,S=this._nRounds=l+6,k=(S+1)*4,W=this._keySchedule=[],C=0;C<k;C++)C<l?W[C]=d[C]:(e=W[C-1],C%l?l>6&&C%l==4&&(e=w[e>>>24]<<24|w[e>>>16&255]<<16|w[e>>>8&255]<<8|w[e&255]):(e=e<<8|e>>>24,e=w[e>>>24]<<24|w[e>>>16&255]<<16|w[e>>>8&255]<<8|w[e&255],e^=H[C/l|0]<<24),W[C]=W[C-l]^e);for(var E=this._invKeySchedule=[],K=0;K<k;K++){var C=k-K;if(K%4)var e=W[C];else var e=W[C-4];K<4||C<=4?E[K]=e:E[K]=x[w[e>>>24]]^h[w[e>>>16&255]]^n[w[e>>>8&255]]^s[w[e&255]]}}},encryptBlock:function(e,r){this._doCryptBlock(e,r,this._keySchedule,t,m,_,y,w)},decryptBlock:function(e,r){var d=e[r+1];e[r+1]=e[r+3],e[r+3]=d,this._doCryptBlock(e,r,this._invKeySchedule,x,h,n,s,q);var d=e[r+1];e[r+1]=e[r+3],e[r+3]=d},_doCryptBlock:function(e,r,d,l,S,k,W,C){for(var E=this._nRounds,K=e[r]^d[0],i=e[r+1]^d[1],p=e[r+2]^d[2],B=e[r+3]^d[3],f=4,D=1;D<E;D++){var F=l[K>>>24]^S[i>>>16&255]^k[p>>>8&255]^W[B&255]^d[f++],L=l[i>>>24]^S[p>>>16&255]^k[B>>>8&255]^W[K&255]^d[f++],R=l[p>>>24]^S[B>>>16&255]^k[K>>>8&255]^W[i&255]^d[f++],o=l[B>>>24]^S[K>>>16&255]^k[i>>>8&255]^W[p&255]^d[f++];K=F,i=L,p=R,B=o}var F=(C[K>>>24]<<24|C[i>>>16&255]<<16|C[p>>>8&255]<<8|C[B&255])^d[f++],L=(C[i>>>24]<<24|C[p>>>16&255]<<16|C[B>>>8&255]<<8|C[K&255])^d[f++],R=(C[p>>>24]<<24|C[B>>>16&255]<<16|C[K>>>8&255]<<8|C[i&255])^d[f++],o=(C[B>>>24]<<24|C[K>>>16&255]<<16|C[i>>>8&255]<<8|C[p&255])^d[f++];e[r]=F,e[r+1]=L,e[r+2]=R,e[r+3]=o},keySize:256/32});a.AES=z._createHelper(b)})(),g.AES})});var _e=N((Y,pe)=>{(function(g,a){typeof Y=="object"?pe.exports=Y=a(I()):typeof define=="function"&&define.amd?define(["./core"],a):a(g.CryptoJS)})(Y,function(g){return(function(a){var A=g,z=A.lib,P=z.WordArray,w=z.Hasher,q=A.algo,t=[],m=[];(function(){function x(H){for(var b=a.sqrt(H),e=2;e<=b;e++)if(!(H%e))return!1;return!0}function h(H){return(H-(H|0))*4294967296|0}for(var n=2,s=0;s<64;)x(n)&&(s<8&&(t[s]=h(a.pow(n,1/2))),m[s]=h(a.pow(n,1/3)),s++),n++})();var _=[],y=q.SHA256=w.extend({_doReset:function(){this._hash=new P.init(t.slice(0))},_doProcessBlock:function(x,h){for(var n=this._hash.words,s=n[0],H=n[1],b=n[2],e=n[3],r=n[4],d=n[5],l=n[6],S=n[7],k=0;k<64;k++){if(k<16)_[k]=x[h+k]|0;else{var W=_[k-15],C=(W<<25|W>>>7)^(W<<14|W>>>18)^W>>>3,E=_[k-2],K=(E<<15|E>>>17)^(E<<13|E>>>19)^E>>>10;_[k]=C+_[k-7]+K+_[k-16]}var i=r&d^~r&l,p=s&H^s&b^H&b,B=(s<<30|s>>>2)^(s<<19|s>>>13)^(s<<10|s>>>22),f=(r<<26|r>>>6)^(r<<21|r>>>11)^(r<<7|r>>>25),D=S+f+i+m[k]+_[k],F=B+p;S=l,l=d,d=r,r=e+D|0,e=b,b=H,H=s,s=D+F|0}n[0]=n[0]+s|0,n[1]=n[1]+H|0,n[2]=n[2]+b|0,n[3]=n[3]+e|0,n[4]=n[4]+r|0,n[5]=n[5]+d|0,n[6]=n[6]+l|0,n[7]=n[7]+S|0},_doFinalize:function(){var x=this._data,h=x.words,n=this._nDataBytes*8,s=x.sigBytes*8;return h[s>>>5]|=128<<24-s%32,h[(s+64>>>9<<4)+14]=a.floor(n/4294967296),h[(s+64>>>9<<4)+15]=n,x.sigBytes=h.length*4,this._process(),this._hash},clone:function(){var x=w.clone.call(this);return x._hash=this._hash.clone(),x}});A.SHA256=w._createHelper(y),A.HmacSHA256=w._createHmacHelper(y)})(Math),g.SHA256})});var xe=N((Z,ye)=>{(function(g,a,A){typeof Z=="object"?ye.exports=Z=a(I(),T()):typeof define=="function"&&define.amd?define(["./core","./cipher-core"],a):a(g.CryptoJS)})(Z,function(g){return g.mode.CFB=(function(){var a=g.lib.BlockCipherMode.extend();a.Encryptor=a.extend({processBlock:function(z,P){var w=this._cipher,q=w.blockSize;A.call(this,z,P,q,w),this._prevBlock=z.slice(P,P+q)}}),a.Decryptor=a.extend({processBlock:function(z,P){var w=this._cipher,q=w.blockSize,t=z.slice(P,P+q);A.call(this,z,P,q,w),this._prevBlock=t}});function A(z,P,w,q){var t,m=this._iv;m?(t=m.slice(0),this._iv=void 0):t=this._prevBlock,q.encryptBlock(t,0);for(var _=0;_<w;_++)z[P+_]^=t[_]}return a})(),g.mode.CFB})});var Be=N((X,ge)=>{(function(g,a,A){typeof X=="object"?ge.exports=X=a(I(),T()):typeof define=="function"&&define.amd?define(["./core","./cipher-core"],a):a(g.CryptoJS)})(X,function(g){return g.pad.NoPadding={pad:function(){},unpad:function(){}},g.pad.NoPadding})});var Ce=I();ee();re();G();T();le();_e();xe();Be();window.CryptoJS=Ce;})();
+</script>
+<script>/*
+ * StegoCore - inti kriptografi + steganografi (dipakai web dan uji Node)
+ * Alur: password -> SHA-256 -> kunci AES-256 -> AES-CFB (IV acak, segmen 128 bit)
+ *       payload = [panjang cipherteks (4 byte, big-endian) | IV (16 byte) | cipherteks]
+ *       payload disisipkan ke LSB kanal R,G,B tiap piksel (bit MSB lebih dulu)
+ * Format identik dengan stego_aes_cfb.py, jadi PNG dari web bisa diekstrak oleh Python dan sebaliknya.
+ */
+(function (root) {
+  'use strict';
+  var C = root.CryptoJS;
+  var LEN_SIZE = 4, IV_SIZE = 16, HEADER_SIZE = LEN_SIZE + IV_SIZE;
+
+  // ---------- util konversi ----------
+  function toWA(u8) {
+    var words = [];
+    for (var i = 0; i < u8.length; i++) {
+      words[i >>> 2] = (words[i >>> 2] || 0) | (u8[i] << (24 - (i % 4) * 8));
+    }
+    return C.lib.WordArray.create(words, u8.length);
+  }
+  function fromWA(wa) {
+    var out = new Uint8Array(wa.sigBytes);
+    for (var i = 0; i < wa.sigBytes; i++) {
+      out[i] = (wa.words[i >>> 2] >>> (24 - (i % 4) * 8)) & 0xff;
+    }
+    return out;
+  }
+  function toHex(u8) {
+    var s = '';
+    for (var i = 0; i < u8.length; i++) s += (u8[i] < 16 ? '0' : '') + u8[i].toString(16);
+    return s;
+  }
+
+  // ---------- 1. kriptografi ----------
+  function deriveKey(password) {                       // SHA-256(password) = 32 byte = kunci AES-256
+    return fromWA(C.SHA256(C.enc.Utf8.parse(password)));
+  }
+  function encryptCFB(plain, password) {
+    var key = deriveKey(password);
+    var iv = new Uint8Array(IV_SIZE);
+    root.crypto.getRandomValues(iv);
+    var enc = C.AES.encrypt(toWA(plain), toWA(key), {
+      iv: toWA(iv), mode: C.mode.CFB, padding: C.pad.NoPadding
+    });
+    return { key: key, iv: iv, ciphertext: fromWA(enc.ciphertext) };
+  }
+  function decryptCFB(ciphertext, iv, password) {
+    var key = deriveKey(password);
+    var dec = C.AES.decrypt({ ciphertext: toWA(ciphertext) }, toWA(key), {
+      iv: toWA(iv), mode: C.mode.CFB, padding: C.pad.NoPadding
+    });
+    return fromWA(dec);
+  }
+
+  // ---------- 2. steganografi LSB ----------
+  function chIdx(i) { return ((i / 3) | 0) * 4 + (i % 3); }   // indeks RGBA untuk kanal RGB ke-i
+  function capacityBits(rgba) { return (rgba.length / 4) * 3; }
+  function maxMessageBytes(width, height) {
+    return Math.max(0, Math.floor(width * height * 3 / 8) - HEADER_SIZE);
+  }
+
+  function buildPayload(iv, ciphertext) {
+    var p = new Uint8Array(HEADER_SIZE + ciphertext.length);
+    new DataView(p.buffer).setUint32(0, ciphertext.length, false);
+    p.set(iv, LEN_SIZE);
+    p.set(ciphertext, HEADER_SIZE);
+    return p;
+  }
+
+  function embedLSB(rgba, payload) {
+    var nBits = payload.length * 8;
+    if (nBits > capacityBits(rgba)) {
+      throw new Error('Kapasitas gambar kurang: butuh ' + payload.length +
+        ' byte, tersedia ' + Math.floor(capacityBits(rgba) / 8) + ' byte.');
+    }
+    for (var i = 0; i < nBits; i++) {
+      var bit = (payload[i >> 3] >> (7 - (i & 7))) & 1;
+      var p = chIdx(i);
+      rgba[p] = (rgba[p] & 0xFE) | bit;
+    }
+    for (var a = 3; a < rgba.length; a += 4) rgba[a] = 255;   // PNG keluaran selalu opak
+  }
+
+  function readBytes(rgba, byteStart, nBytes) {
+    var out = new Uint8Array(nBytes);
+    var base = byteStart * 8;
+    for (var k = 0; k < nBytes * 8; k++) {
+      out[k >> 3] |= (rgba[chIdx(base + k)] & 1) << (7 - (k & 7));
+    }
+    return out;
+  }
+
+  function extractPayload(rgba) {
+    if (capacityBits(rgba) < HEADER_SIZE * 8) throw new Error('Gambar terlalu kecil untuk memuat header.');
+    var h = readBytes(rgba, 0, HEADER_SIZE);
+    var n = new DataView(h.buffer).getUint32(0, false);
+    if (n === 0 || (HEADER_SIZE + n) * 8 > capacityBits(rgba)) {
+      throw new Error('Header tidak valid: gambar ini bukan stego-image dari program ini.');
+    }
+    return { length: n, iv: h.slice(LEN_SIZE, HEADER_SIZE), ciphertext: readBytes(rgba, HEADER_SIZE, n) };
+  }
+
+  function msePsnr(a, b) {
+    var sum = 0, n = 0;
+    for (var i = 0; i < a.length; i += 4) {
+      for (var c = 0; c < 3; c++) { var d = a[i + c] - b[i + c]; sum += d * d; n++; }
+    }
+    var mse = sum / n;
+    return { mse: mse, psnr: mse === 0 ? Infinity : 10 * Math.log10(255 * 255 / mse) };
+  }
+
+  // ---------- API tingkat tinggi ----------
+  function hide(rgba, messageBytes, password) {
+    var enc = encryptCFB(messageBytes, password);
+    var payload = buildPayload(enc.iv, enc.ciphertext);
+    var stego = new Uint8ClampedArray(rgba);            // salinan; cover asli tidak berubah
+    embedLSB(stego, payload);
+    var q = msePsnr(rgba, stego);
+    return {
+      stego: stego, key: enc.key, iv: enc.iv, ciphertext: enc.ciphertext,
+      payloadBytes: payload.length, capacityBytes: Math.floor(capacityBits(rgba) / 8),
+      mse: q.mse, psnr: q.psnr
+    };
+  }
+  function reveal(rgba, password) {
+    var p = extractPayload(rgba);
+    return {
+      plaintext: decryptCFB(p.ciphertext, p.iv, password),
+      key: deriveKey(password), iv: p.iv, ciphertext: p.ciphertext, length: p.length
+    };
+  }
+
+  root.StegoCore = {
+    deriveKey: deriveKey, encryptCFB: encryptCFB, decryptCFB: decryptCFB,
+    hide: hide, reveal: reveal, maxMessageBytes: maxMessageBytes, toHex: toHex,
+    HEADER_SIZE: HEADER_SIZE
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+(function () {
+  'use strict';
+  var S = window.StegoCore;
+  var $ = function (id) { return document.getElementById(id); };
+  var enc = new TextEncoder();
+  var coverImg = null;      // ImageData cover (dikomposit di atas putih)
+
+  // ---------- tab ----------
+  function selectTab(name) {
+    ['embed', 'extract'].forEach(function (n) {
+      var on = n === name;
+      $('tab-' + n).setAttribute('aria-selected', on ? 'true' : 'false');
+      $('panel-' + n).hidden = !on;
+    });
+  }
+  $('tab-embed').addEventListener('click', function () { selectTab('embed'); });
+  $('tab-extract').addEventListener('click', function () { selectTab('extract'); });
+
+  // ---------- util ----------
+  function status(el, text, type) {
+    el.textContent = text; el.className = 'status ' + (type || '');
+    el.hidden = !text;
+  }
+  function shortHex(u8, max) {
+    var h = S.toHex(u8);
+    return h.length > max ? h.slice(0, max) + '… (' + u8.length + ' byte)' : h;
+  }
+  function loadViaImg(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('File bukan gambar yang valid.')); };
+      img.src = url;
+    });
+  }
+  async function loadImageData(file, whiteBg) {
+    var bmp;
+    try { bmp = await createImageBitmap(file, { colorSpaceConversion: 'none' }); }
+    catch (e) { bmp = await loadViaImg(file); }
+    var w = bmp.naturalWidth || bmp.width, h = bmp.naturalHeight || bmp.height;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (whiteBg) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+    ctx.drawImage(bmp, 0, 0);
+    return ctx.getImageData(0, 0, w, h);
+  }
+  function toBlob(canvas) {
+    return new Promise(function (res, rej) {
+      canvas.toBlob(function (b) { b ? res(b) : rej(new Error('Gagal membuat PNG.')); }, 'image/png');
+    });
+  }
+  function bindShow(chkId, inputId) {
+    $(chkId).addEventListener('change', function () { $(inputId).type = $(chkId).checked ? 'text' : 'password'; });
+  }
+  bindShow('showE', 'pwE'); bindShow('showX', 'pwX');
+
+  // ---------- sisip ----------
+  function updateCounter() {
+    var n = enc.encode($('msg').value).length, txt = n + ' byte';
+    if (coverImg) {
+      var max = S.maxMessageBytes(coverImg.width, coverImg.height);
+      txt += ' dari maksimal ' + max + ' byte';
+    }
+    $('msgCount').textContent = txt;
+  }
+  $('msg').addEventListener('input', updateCounter);
+
+  $('cover').addEventListener('change', async function () {
+    var f = $('cover').files[0]; coverImg = null; $('resE').hidden = true; status($('stE'), '');
+    if (!f) { $('coverInfo').textContent = 'Belum ada gambar dipilih.'; updateCounter(); return; }
+    try {
+      coverImg = await loadImageData(f, true);
+      $('coverInfo').textContent = coverImg.width + ' × ' + coverImg.height + ' piksel · pesan maksimal ± ' +
+        S.maxMessageBytes(coverImg.width, coverImg.height) + ' byte';
+    } catch (e) { status($('stE'), e.message, 'err'); }
+    updateCounter();
+  });
+
+  $('btnEmbed').addEventListener('click', async function () {
+    var btn = $('btnEmbed'), pw = $('pwE').value, text = $('msg').value;
+    $('resE').hidden = true;
+    if (!coverImg) return status($('stE'), 'Pilih gambar cover terlebih dahulu.', 'err');
+    if (!text) return status($('stE'), 'Pesan tidak boleh kosong.', 'err');
+    if (!pw) return status($('stE'), 'Password tidak boleh kosong.', 'err');
+    btn.disabled = true; status($('stE'), 'Memproses…');
+    try {
+      await new Promise(function (r) { setTimeout(r, 20); });     // beri kesempatan UI update
+      var r = S.hide(coverImg.data, enc.encode(text), pw);
+      var cv = document.createElement('canvas'); cv.width = coverImg.width; cv.height = coverImg.height;
+      cv.getContext('2d').putImageData(new ImageData(r.stego, coverImg.width, coverImg.height), 0, 0);
+      var blob = await toBlob(cv), url = URL.createObjectURL(blob);
+
+      $('stegoPrev').src = url; $('dl').href = url;
+      $('sPayload').textContent = r.payloadBytes + ' byte';
+      $('sCap').textContent = r.capacityBytes + ' byte';
+      $('sMse').textContent = r.mse.toFixed(6);
+      $('sPsnr').textContent = isFinite(r.psnr) ? r.psnr.toFixed(2) + ' dB' : '∞';
+      $('dKey').textContent = S.toHex(r.key);
+      $('dIv').textContent = S.toHex(r.iv);
+      $('dCt').textContent = shortHex(r.ciphertext, 512);
+      $('resE').hidden = false;
+      status($('stE'), 'Berhasil. Pesan terenkripsi sudah disisipkan ke gambar.', 'ok');
+    } catch (e) { status($('stE'), e.message, 'err'); }
+    btn.disabled = false;
+  });
+
+  // ---------- ekstrak ----------
+  $('btnExtract').addEventListener('click', async function () {
+    var btn = $('btnExtract'), f = $('stego').files[0], pw = $('pwX').value;
+    $('resX').hidden = true;
+    if (!f) return status($('stX'), 'Pilih stego-image terlebih dahulu.', 'err');
+    if (!pw) return status($('stX'), 'Password tidak boleh kosong.', 'err');
+    btn.disabled = true; status($('stX'), 'Memproses…');
+    try {
+      var img = await loadImageData(f, false);
+      var r = S.reveal(img.data, pw);
+      $('xLen').textContent = r.length + ' byte';
+      $('xIv').textContent = S.toHex(r.iv);
+      $('xKey').textContent = S.toHex(r.key);
+      $('xCt').textContent = shortHex(r.ciphertext, 512);
+      var text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(r.plaintext); }
+      catch (e) {
+        status($('stX'), 'Hasil dekripsi bukan teks yang valid. Kemungkinan password salah, atau gambar sudah berubah (misalnya dikompres atau diubah ukurannya).', 'warn');
+        btn.disabled = false; return;
+      }
+      $('outMsg').textContent = text;
+      $('resX').hidden = false;
+      status($('stX'), 'Berhasil. Pesan berhasil diekstrak dan didekripsi.', 'ok');
+    } catch (e) { status($('stX'), e.message, 'err'); }
+    btn.disabled = false;
+  });
+})();
+</script>
+</body>
+</html>
